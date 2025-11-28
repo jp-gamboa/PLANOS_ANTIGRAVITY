@@ -1,0 +1,142 @@
+{
+  "project_settings": {
+    "units": "Meters",
+    "layer_names": {
+      "walls": "MUROS",
+      "text": "A-TEXTO",
+      "furniture": "MUEBLES",
+      "doors": "PUERTA",
+      "output_power": "E-RED-POTENCIA",
+      "output_lighting": "E-RED-ILUMINACION"
+    }
+  },
+  "circuit_limits": {
+    "max_outlets_per_circuit": 8,
+    "max_watts_per_circuit": 1500,
+    "default_outlet_watts": 180,
+    "lighting_separate_circuit": true
+  },
+  "spacing_rules": {
+    "general_wall_spacing": 2.0,
+    "kitchen_wall_spacing": 1.0,
+    "door_offset": 0.20
+  },
+  "blocks_mapping": {
+    "outlet_general": "TO-MONO",
+    "outlet_gfci": "Toma GFCI",
+    "light_center": "bala 10w",
+    "switch_simple": "int sencillo"
+  },
+  "block_classification": {
+    "lighting": [
+      "E-SALIDA-LUZ",
+      "bala 10w",
+      "int sencillo",
+      "LAMPARA",
+      "LUZ TECHO",
+      "E-INTERRUPTOR-S",
+      "PANEL 60x60",
+      "BALA PISO",
+      "REFLECTOR"
+    ],
+    "power": [
+      "E-TOMA-DOBLE",
+      "E-TOMA-GFCI",
+      "TO-MONO",
+      "Toma GFCI",
+      "TO-DOBLE"
+    ]
+  },
+  "lighting_library": [
+    {
+      "id": "bala_10w",
+      "name": "Bala LED 10W",
+      "block": "bala 10w",
+      "watts": 10
+    },
+    {
+      "id": "panel_60x60",
+      "name": "Panel LED 60x60",
+      "block": "PANEL 60x60",
+      "watts": 36
+    },
+    {
+      "id": "bala_piso",
+      "name": "Bala Piso 5W",
+      "block": "BALA PISO",
+      "watts": 5
+    },
+    {
+      "id": "reflector",
+      "name": "Reflector 50W",
+      "block": "REFLECTOR",
+      "watts": 50
+    },
+    {
+      "id": "panel_led_18w",
+      "name": "Panel led de 18w",
+      "block": "lum-innova",
+      "watts": 50
+    }
+  ],
+  "room_definitions": {
+    "kitchen": {
+      "keywords": [
+        "COCINA",
+        "KITCHEN",
+        "COC"
+      ],
+      "block_triggers": [
+        "ESTUFA",
+        "NEVERA",
+        "COCINA"
+      ],
+      "requires_gfci": true,
+      "density_factor": "high"
+    },
+    "bathroom": {
+      "keywords": [
+        "BAÑO",
+        "BATH",
+        "WC",
+        "SSHH"
+      ],
+      "block_triggers": [
+        "INODORO",
+        "SANITARIO",
+        "DUCHA",
+        "LAVAMANOS"
+      ],
+      "requires_gfci": true,
+      "density_factor": "low"
+    },
+    "bedroom": {
+      "keywords": [
+        "ALCOBA",
+        "HABITACION",
+        "DORMITORIO",
+        "BEDROOM"
+      ],
+      "block_triggers": [
+        "CAMA",
+        "NOCHERO"
+      ],
+      "requires_gfci": false,
+      "density_factor": "medium"
+    },
+    "living_room": {
+      "keywords": [
+        "SALA",
+        "COMEDOR",
+        "LIVING",
+        "DINING"
+      ],
+      "block_triggers": [
+        "SOFA",
+        "MESA"
+      ],
+      "requires_gfci": false,
+      "density_factor": "medium"
+    }
+  }
+}
