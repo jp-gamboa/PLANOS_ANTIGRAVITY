@@ -153,6 +153,59 @@ class DXFManager:
             }
         ).set_placement(insert, align=TextEntityAlignment.MIDDLE_CENTER)
 
+    def analyze_layers(self) -> None:
+        """
+        Analiza las capas del documento y reporta qué hay en cada una.
+        """
+        if not self.doc:
+            return
+
+        logger.info("=== ANÁLISIS DE CAPAS ===")
+        layer_counts = {}
+        
+        # Contar entidades en ModelSpace
+        for entity in self.msp:
+            layer = entity.dxf.layer
+            layer_counts[layer] = layer_counts.get(layer, 0) + 1
+            
+        # Imprimir reporte
+        print("\n--- REPORTE DE CONTENIDO DEL PLANO ---")
+        for layer_name in sorted(self.doc.layers.entries.keys()):
+            count = layer_counts.get(layer_name, 0)
+            # Obtener color
+            layer = self.doc.layers.get(layer_name)
+            color = layer.dxf.color
+            print(f"Capa: '{layer_name}' | Color: {color} | Entidades: {count}")
+        print("--------------------------------------\n")
+
+    def normalize_to_single_layer(self, target_layer: str = "A-FONDO-NORMALIZADO", color: int = 252) -> None:
+        """
+        Mueve TODAS las entidades del ModelSpace a una única capa y fuerza sus propiedades.
+        Útil para planos con colores/capas caóticas.
+        
+        :param target_layer: Nombre de la capa destino.
+        :param color: Color ACI para la capa (252 = Gris suave).
+        """
+        if not self.doc:
+            return
+
+        logger.info(f"Normalizando plano a capa: {target_layer}")
+        
+        # Crear capa destino si no existe
+        if target_layer not in self.doc.layers:
+            self.doc.layers.new(name=target_layer, dxfattribs={'color': color})
+        
+        # Iterar sobre todas las entidades del ModelSpace
+        # Nota: No explotamos bloques recursivamente para no destruir la geometría,
+        # pero cambiamos las propiedades de las referencias.
+        for entity in self.msp:
+            entity.dxf.layer = target_layer
+            entity.dxf.color = 256  # BYLAYER
+            entity.dxf.linetype = 'ByLayer'
+            entity.dxf.lineweight = -1 # ByLayer
+            
+        logger.info("Normalización completada.")
+
 
 # Ejemplo de uso (para pruebas unitarias manuales)
 if __name__ == "__main__":
