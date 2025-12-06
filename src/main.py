@@ -105,13 +105,26 @@ def main():
     # 1. INTERACCIÓN
     logger.info("Iniciando Editor Gráfico...")
     editor = InteractiveRoomEditor(dxf_manager_interactive, config.config)
-    processed_rooms, panel_point = editor.show()
+    processed_rooms, panel_point, selected_dxf_path = editor.show()
 
     if not processed_rooms or not panel_point:
         logger.warning("Faltan datos. Finalizando.")
         return
 
+    # Actualizar INPUT_DXF con el archivo que realmente usó el usuario
+    INPUT_DXF = Path(selected_dxf_path)
+    logger.info(f"Usando plano base: {INPUT_DXF}")
+
     # 2. GENERACIÓN DE PUNTOS (Ya vienen clasificados)
+    # Re-inicializar el manager con el plano seleccionado para asegurar consistencia
+    dxf_manager_interactive = DXFManager(str(INPUT_DXF), str(LIB_DXF))
+    dxf_manager_interactive.load_model()
+    
+    # Asegurar que los bloques estén presentes
+    mapping = config.config['blocks_mapping']
+    all_blocks = list(mapping.values()) + ["TABLERO GENERAL"]
+    dxf_manager_interactive.import_blocks_from_library(all_blocks)
+    
     distributor = ElectricalDistributor(config.config, dxf_manager_interactive.msp)
     all_elec_points = []
 

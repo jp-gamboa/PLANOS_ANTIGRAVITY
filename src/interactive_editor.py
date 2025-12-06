@@ -2,6 +2,15 @@ import matplotlib.pyplot as plt
 from matplotlib.widgets import Button
 from shapely.geometry import Polygon, LineString, Point
 import logging
+import tkinter as tk
+from tkinter import filedialog
+
+from electrical_rules import ElectricalDistributor
+from room_classifier import Room, RoomClassifier, SubZone
+
+from ezdxf.addons.drawing import RenderContext, Frontend
+from ezdxf.addons.drawing.matplotlib import MatplotlibBackend
+from tkinter import filedialog
 
 from electrical_rules import ElectricalDistributor
 from room_classifier import Room, RoomClassifier, SubZone
@@ -19,6 +28,11 @@ class InteractiveRoomEditor:
         self.msp = dxf_manager.msp
         self.doc = dxf_manager.doc
         self.config = config
+        
+        # Store initial blocks for re-importing if plan changes
+        self.all_blocks = []
+        if 'blocks_mapping' in config:
+             self.all_blocks = list(config['blocks_mapping'].values()) + ["TABLERO GENERAL"]
 
         self.rooms_data = []
         self.panel_point = None
@@ -49,23 +63,69 @@ class InteractiveRoomEditor:
         self.classifier = RoomClassifier(config, self.msp)
 
         # Configurar Ventana
-        self.fig = plt.figure(figsize=(14, 9))
-        self.fig.canvas.manager.set_window_title('AutoElectroDesign v5 - Sistema Completo')
+        self.fig = plt.figure(figsize=(16, 10))
+        self.fig.canvas.manager.set_window_title('AutoElectroDesign v6 - Con Panel de Ayuda')
 
-        self.ax = self.fig.add_axes([0.05, 0.15, 0.9, 0.8])
+        # Área de dibujo principal (reducida para panel)
+        self.ax = self.fig.add_axes([0.05, 0.15, 0.68, 0.80])
+        
+        # Panel de ayuda
+        self.ax_help = self.fig.add_axes([0.75, 0.15, 0.23, 0.80])
+        self.ax_help.axis('off')
+        self._create_help_panel()
 
         ax_reset = self.fig.add_axes([0.1, 0.05, 0.15, 0.05])
-        ax_next = self.fig.add_axes([0.75, 0.05, 0.15, 0.05])
+        ax_load = self.fig.add_axes([0.34, 0.05, 0.15, 0.05])
+        ax_next = self.fig.add_axes([0.58, 0.05, 0.15, 0.05])
 
         self.btn_reset = Button(ax_reset, 'Reiniciar', color='tomato')
+        self.btn_load = Button(ax_load, 'Cargar Plano', color='lightgreen')
         self.btn_next = Button(ax_next, 'Siguiente Fase >>', color='lightblue')
 
         self.btn_reset.on_clicked(self.reset_all)
+        self.btn_load.on_clicked(self._load_new_plan)
         self.btn_next.on_clicked(self.next_phase_handler)
 
         self._render_background_dxf()
         self._setup_events()
         self._print_controls()
+
+    def _create_help_panel(self):
+        """Crea panel de ayuda visible en la interfaz"""
+        help_text = (
+            "═══ ATAJOS ═══\n\n"
+            "HABITACIÓN:\n"
+            "  K = Cocina\n"
+            "  B = Baño\n"
+            "  R = Habitación\n"
+            "  L/S = Sala\n\n"
+            "DIBUJO:\n"
+            "  Clic Izq = Punto\n"
+            "  Shift = Ortogonal\n"
+            "  Clic Der = Cerrar\n\n"
+            "ILUMINACIÓN:\n"
+            "  1-5 = Tipo rápido\n"
+            "  L = Cambiar tipo\n"
+            "  +/- = Cantidad\n"
+            "  Z = Sub-zona\n\n"
+            "EDICIÓN:\n"
+            "  Clic = Muro\n"
+            "  Enter = Guardar\n\n"
+            "LUMINARIAS:\n"
+        )
+        
+        # Agregar lista de luminarias
+        if self.lighting_library:
+            for idx, light in enumerate(self.lighting_library[:5], 1):
+                help_text += f"  {idx}. {light['name'][:15]}\n"
+        
+        self.ax_help.text(
+            0.05, 0.98, help_text,
+            verticalalignment='top',
+            fontsize=8.5,
+            family='monospace',
+            bbox=dict(boxstyle='round', facecolor='lightyellow', alpha=0.85, pad=0.8)
+        )
 
     def _render_background_dxf(self):
         self.ax.clear()
@@ -432,7 +492,7 @@ class InteractiveRoomEditor:
             self.state = 'DRAWING'
             self.ax.set_title("MODO DIBUJO: Clic Izq para nueva habitación.", color='black')
             self._print_controls()
-            self.fig.canvas.draw()
+            self.fig.canvas.draw_idle()
             return
 
         # Iniciar modo sub-zona (Z)
@@ -449,7 +509,7 @@ class InteractiveRoomEditor:
                 last_room.num_lights -= 1
             # Redibujar para ver cambios
             self._render_background_dxf()
-            self.fig.canvas.draw()
+            self.fig.canvas.draw_idle()
             return
 
         # Ajuste de Luces en Sub-zona
@@ -459,7 +519,7 @@ class InteractiveRoomEditor:
             elif key == '-' and self.current_subzone_lights > 1:
                 self.current_subzone_lights -= 1
             self.ax.set_title(f"SUB-ZONA: {self.current_subzone_lights} luces. [L] Tipo. Clic Der=Terminar", color='purple')
-            self.fig.canvas.draw()
+            self.fig.canvas.draw_idle()
             return
 
         # Cambio de Tipo de Iluminación (L)
@@ -472,12 +532,73 @@ class InteractiveRoomEditor:
                 if self.rooms_data:
                     self.rooms_data[-1].lighting_type_id = current_lib['id']
                     self.ax.set_title(f"Lámpara seleccionada: {name}", color='orange')
-                    self.fig.canvas.draw()
+                    self.fig.canvas.draw_idle()
             elif self.state == 'SUBZONE_DRAWING':
                 self.current_subzone_type = current_lib['id']
                 self.ax.set_title(f"SUB-ZONA: Lámpara: {name}", color='purple')
-                self.fig.canvas.draw()
+                self.fig.canvas.draw_idle()
             return
+
+        # Selector numérico de luminarias (1-5)
+        if key in ['1', '2', '3', '4', '5'] and self.lighting_library:
+            idx = int(key) - 1
+            if idx < len(self.lighting_library):
+                self.current_lighting_idx = idx
+                current_lib = self.lighting_library[idx]
+                name = current_lib['name']
+                
+                if self.state == 'DRAWING' and self.rooms_data:
+                    self.rooms_data[-1].lighting_type_id = current_lib['id']
+                    self.ax.set_title(f"Luminaria #{key}: {name}", color='orange')
+                elif self.state == 'SUBZONE_DRAWING':
+                    self.current_subzone_type = current_lib['id']
+                    self.ax.set_title(f"SUB-ZONA | Luminaria #{key}: {name}", color='purple')
+                
+                self.fig.canvas.draw_idle()
+            return
+
+    def _load_new_plan(self, event):
+        """Abre diálogo para seleccionar nuevo DXF y recarga el entorno"""
+        root = tk.Tk()
+        root.withdraw()  # Ocultar ventana principal de tk
+        file_path = filedialog.askopenfilename(
+            title="Seleccionar Plano Arquitectónico",
+            filetypes=[("DXF Files", "*.dxf"), ("All Files", "*.*")]
+        )
+        root.destroy()
+
+        if not file_path:
+            return
+
+        try:
+            # Crear nuevo manager con el archivo seleccionado
+            # Asumimos que la librería de bloques sigue siendo la misma
+            from dxf_handler import DXFManager
+            new_manager = DXFManager(file_path, str(self.dxf_manager.library_path))
+            new_manager.load_model()
+            
+            # Re-importar bloques necesarios
+            if self.all_blocks:
+                new_manager.import_blocks_from_library(self.all_blocks)
+            
+            # Crear capas necesarias
+            new_manager.create_layer_if_missing('E-RED-POTENCIA', 1)
+            new_manager.create_layer_if_missing('E-RED-ILUMINACION', 2)
+            new_manager.create_layer_if_missing('E-TUBERIA', 4)
+
+            # Actualizar referencias
+            self.dxf_manager = new_manager
+            self.msp = new_manager.msp
+            self.doc = new_manager.doc
+            
+            # Reiniciar estado
+            self.reset_all(None)
+            self.ax.set_title(f"PLANO CARGADO: {file_path}", color='green')
+            print(f"Nuevo plano cargado: {file_path}")
+
+        except Exception as e:
+            logger.error(f"Error cargando plano: {e}")
+            print(f"Error cargando plano: {e}")
 
     def reset_all(self, event):
         self.rooms_data = []
@@ -500,4 +621,5 @@ class InteractiveRoomEditor:
         except:
             pass
         plt.show()
-        return self.rooms_data, self.panel_point
+        # Retornar también la ruta del archivo actual (puede haber cambiado)
+        return self.rooms_data, self.panel_point, str(self.dxf_manager.input_path)
