@@ -1,4 +1,14 @@
-ezdxf~=1.4.1
-shapely~=2.1.1
-numpy~=2.2.1
-matplotlib~=3.10.0
+# PLANOS_ANTIGRAVITY Dependencies
+# Core
+ezdxf>=1.4.1
+shapely>=2.1.1
+numpy>=2.2.1
+matplotlib>=3.10.0
+
+# Web Server
+fastapi>=0.109.0
+uvicorn>=0.27.0
+python-multipart>=0.0.6
+
+# Utilities
+networkx>=3.0

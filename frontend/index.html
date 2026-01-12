@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PLANOS_ANTIGRAVITY - Diseño Eléctrico Automatizado</title>
+    <meta name="description" content="Sistema de generación automática de planos eléctricos según normas RETIE y NTC 2050">
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-brand">
+                <div class="logo">⚡</div>
+                <div class="brand-info">
+                    <h1>PLANOS ANTIGRAVITY</h1>
+                    <span class="version">v2.0 - Diseño Eléctrico Automatizado</span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-ghost" id="btn-new-project">
+                    <span class="icon">+</span> Nuevo Proyecto
+                </button>
+                <button class="btn btn-ghost" id="btn-load-project">
+                    <span class="icon">📂</span> Cargar
+                </button>
+                <button class="btn btn-primary" id="btn-save-project">
+                    <span class="icon">💾</span> Guardar
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Sidebar izquierda - Herramientas -->
+            <aside class="sidebar sidebar-left">
+                <div class="sidebar-section">
+                    <h3 class="section-title">📁 Archivo DXF</h3>
+                    <div class="file-upload-zone" id="dxf-upload-zone">
+                        <input type="file" id="dxf-file-input" accept=".dxf,.dwg" hidden>
+                        <div class="upload-content">
+                            <span class="upload-icon">📐</span>
+                            <span class="upload-text">Arrastra un archivo DXF o haz clic</span>
+                        </div>
+                    </div>
+                    <div class="file-info" id="file-info" style="display: none;">
+                        <span class="file-name" id="loaded-file-name"></span>
+                        <button class="btn btn-text" id="btn-change-file">Cambiar</button>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3 class="section-title">🔧 Herramientas</h3>
+                    <div class="tool-buttons">
+                        <button class="tool-btn active" data-tool="select" title="Seleccionar">
+                            <span class="tool-icon">🖱️</span>
+                            <span class="tool-label">Seleccionar</span>
+                        </button>
+                        <button class="tool-btn" data-tool="draw-zone" title="Dibujar Zona">
+                            <span class="tool-icon">✏️</span>
+                            <span class="tool-label">Zona</span>
+                        </button>
+                        <button class="tool-btn" data-tool="add-outlet" title="Añadir Toma">
+                            <span class="tool-icon">🔌</span>
+                            <span class="tool-label">Toma</span>
+                        </button>
+                        <button class="tool-btn" data-tool="add-light" title="Añadir Luz">
+                            <span class="tool-icon">💡</span>
+                            <span class="tool-label">Luz</span>
+                        </button>
+                        <button class="tool-btn" data-tool="add-switch" title="Añadir Interruptor">
+                            <span class="tool-icon">🔘</span>
+                            <span class="tool-label">Int.</span>
+                        </button>
+                        <button class="tool-btn" data-tool="add-panel" title="Tablero">
+                            <span class="tool-icon">📦</span>
+                            <span class="tool-label">Tablero</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3 class="section-title">💡 Luminarias</h3>
+                    <div class="lighting-list" id="lighting-list">
+                        <!-- Se llena dinámicamente -->
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3 class="section-title">🔌 Bloques</h3>
+                    <button class="btn btn-outline btn-sm" id="btn-manage-blocks">
+                        ⚙️ Gestionar Librería
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Canvas central -->
+            <main class="canvas-container">
+                <div class="canvas-toolbar">
+                    <div class="toolbar-group">
+                        <button class="toolbar-btn" id="btn-zoom-in" title="Acercar">➕</button>
+                        <button class="toolbar-btn" id="btn-zoom-out" title="Alejar">➖</button>
+                        <button class="toolbar-btn" id="btn-zoom-fit" title="Ajustar">🎯</button>
+                        <span class="zoom-level" id="zoom-level">100%</span>
+                    </div>
+                    <div class="toolbar-group">
+                        <label class="toggle-container">
+                            <input type="checkbox" id="snap-toggle" checked>
+                            <span class="toggle-label">Snap a geometría</span>
+                        </label>
+                        <label class="toggle-container">
+                            <input type="checkbox" id="ortho-toggle">
+                            <span class="toggle-label">Ortogonal</span>
+                        </label>
+                    </div>
+                    <div class="toolbar-group">
+                        <button class="btn btn-accent" id="btn-preview">
+                            <span class="icon">👁️</span> Preview
+                        </button>
+                        <button class="btn btn-success" id="btn-generate">
+                            <span class="icon">⚡</span> Generar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="canvas-wrapper" id="canvas-wrapper">
+                    <div class="canvas-placeholder" id="canvas-placeholder">
+                        <div class="placeholder-content">
+                            <span class="placeholder-icon">📐</span>
+                            <h2>Carga un archivo DXF para comenzar</h2>
+                            <p>Arrastra un archivo o usa el panel lateral</p>
+                        </div>
+                    </div>
+                    <svg class="canvas-svg" id="canvas-svg" viewBox="0 0 1000 800">
+                        <!-- Contenido DXF -->
+                        <g id="dxf-layer"></g>
+                        <!-- Zonas dibujadas -->
+                        <g id="zones-layer"></g>
+                        <!-- Elementos eléctricos -->
+                        <g id="electrical-layer"></g>
+                        <!-- Capa de dibujo temporal -->
+                        <g id="drawing-layer"></g>
+                        <!-- Puntos de snap -->
+                        <g id="snap-layer"></g>
+                    </svg>
+                </div>
+
+                <div class="canvas-status">
+                    <span class="status-item" id="status-coords">X: 0.00 Y: 0.00</span>
+                    <span class="status-item" id="status-mode">Modo: Selección</span>
+                    <span class="status-item" id="status-snap">Snap: Activado</span>
+                </div>
+            </main>
+
+            <!-- Sidebar derecha - Propiedades -->
+            <aside class="sidebar sidebar-right">
+                <div class="sidebar-section">
+                    <h3 class="section-title">📋 Zonas del Proyecto</h3>
+                    <div class="zones-list" id="zones-list">
+                        <div class="empty-state">
+                            <span>No hay zonas definidas</span>
+                            <small>Dibuja polígonos para crear zonas</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section" id="zone-properties" style="display: none;">
+                    <h3 class="section-title">⚙️ Propiedades de Zona</h3>
+                    <div class="property-form">
+                        <div class="form-group">
+                            <label>Nombre</label>
+                            <input type="text" id="zone-name" placeholder="Ej: Habitación 1">
+                        </div>
+                        <div class="form-group">
+                            <label>Tipo</label>
+                            <select id="zone-type">
+                                <option value="general">General</option>
+                                <option value="kitchen">Cocina</option>
+                                <option value="bathroom">Baño</option>
+                                <option value="bedroom">Habitación</option>
+                                <option value="living_room">Sala/Comedor</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Cantidad de Luces</label>
+                            <div class="number-control">
+                                <button class="btn-num" id="lights-minus">−</button>
+                                <input type="number" id="zone-lights" value="1" min="0" max="20">
+                                <button class="btn-num" id="lights-plus">+</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Tipo de Luminaria</label>
+                            <select id="zone-lighting-type">
+                                <!-- Se llena dinámicamente -->
+                            </select>
+                        </div>
+                        <div class="form-actions">
+                            <button class="btn btn-danger btn-sm" id="btn-delete-zone">
+                                🗑️ Eliminar
+                            </button>
+                            <button class="btn btn-primary btn-sm" id="btn-apply-zone">
+                                ✓ Aplicar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3 class="section-title">📊 Resumen</h3>
+                    <div class="summary-stats">
+                        <div class="stat-item">
+                            <span class="stat-label">Zonas</span>
+                            <span class="stat-value" id="stat-zones">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Tomas</span>
+                            <span class="stat-value" id="stat-outlets">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Luces</span>
+                            <span class="stat-value" id="stat-lights">0</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-label">Circuitos</span>
+                            <span class="stat-value" id="stat-circuits">0</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h3 class="section-title">⌨️ Atajos</h3>
+                    <div class="shortcuts-list">
+                        <div class="shortcut"><kbd>Z</kbd> Dibujar zona</div>
+                        <div class="shortcut"><kbd>O</kbd> Añadir toma</div>
+                        <div class="shortcut"><kbd>L</kbd> Añadir luz</div>
+                        <div class="shortcut"><kbd>Shift</kbd> Modo ortogonal</div>
+                        <div class="shortcut"><kbd>Esc</kbd> Cancelar</div>
+                        <div class="shortcut"><kbd>Del</kbd> Eliminar selección</div>
+                        <div class="shortcut"><kbd>Scroll</kbd> Zoom</div>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Modal de Preview -->
+    <div class="modal" id="preview-modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2>Vista Previa del Proyecto</h2>
+                <button class="modal-close" id="close-preview">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="preview-container">
+                    <svg id="preview-svg" viewBox="0 0 1000 800"></svg>
+                </div>
+                <div class="preview-stats" id="preview-stats"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" id="btn-close-preview">Volver a Editar</button>
+                <button class="btn btn-success" id="btn-confirm-generate">Generar Planos</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Bloques -->
+    <div class="modal" id="blocks-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Gestión de Bloques</h2>
+                <button class="modal-close" id="close-blocks">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="blocks-upload">
+                    <input type="file" id="blocks-file-input" accept=".dxf" hidden>
+                    <button class="btn btn-outline" id="btn-upload-blocks">
+                        📤 Importar Bloques desde DXF
+                    </button>
+                </div>
+                <div class="blocks-list" id="blocks-list">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/js/app.js"></script>
+    <script src="/static/js/viewer.js"></script>
+    <script src="/static/js/drawing.js"></script>
+</body>
+</html>

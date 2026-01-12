@@ -1,62 +1,10 @@
+"""
+PLANOS_ANTIGRAVITY - Sistema de Generación Automática de Planos Eléctricos
+Versión: 1.1 (Preparación para migración web)
+"""
 import logging
 import sys
-from pathlib import Path
-import ezdxf
-
-sys.path.append(str(Path(__file__).parent))
-
-from config_loader import ConfigLoader
-from dxf_handler import DXFManager
-from interactive_editor import InteractiveRoomEditor
-from electrical_rules import ElectricalDistributor, ElectricalPoint
-from circuit_designer import CircuitDesigner
-
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')
-logger = logging.getLogger("AutoElectroDesign")
-
-
-def main():
-    BASE_DIR = Path(__file__).parent.parent
-    CONFIG_PATH = BASE_DIR / "config_reglas.json"
-    INPUT_DXF = BASE_DIR / "input" / "arquitectura_limpia.dxf"
-    LIB_DXF = BASE_DIR / "input" / "libreria_bloques.dxf"
-
-    POWER_OUTPUT_DXF = BASE_DIR / "output" / "plano_potencia.dxf"
-    LIGHTING_OUTPUT_DXF = BASE_DIR / "output" / "plano_iluminacion.dxf"
-
-    try:
-        config = ConfigLoader(str(CONFIG_PATH))
-    except Exception:
-        logger.error("Error cargando configuración. Terminando.")
-        return
-
-    # 0. CARGA INICIAL
-    dxf_manager_interactive = DXFManager(str(INPUT_DXF), str(LIB_DXF))
-    try:
-        dxf_manager_interactive.load_model()
-        mapping = config.config['blocks_mapping']
-        all_blocks = list(mapping.values()) + ["TABLERO GENERAL"]
-        dxf_manager_interactive.import_blocks_from_library(all_blocks)
-        dxf_manager_interactive.create_layer_if_missing('E-RED-POTENCIA', 1)
-        dxf_manager_interactive.create_layer_if_missing('E-RED-ILUMINACION', 2)
-        dxf_manager_interactive.create_layer_if_missing('E-TUBERIA', 4)
-    except Exception as e:
-        logger.error(f"Error inicializando DXF: {e}.")
-        return
-
-    # 1. INTERACCIÓN
-    logger.info("Iniciando Editor Gráfico...")
-    editor = InteractiveRoomEditor(dxf_manager_interactive, config.config)
-    processed_rooms, panel_point = editor.show()
-
-    if not processed_rooms or not panel_point:
-        logger.warning("Faltan datos. Finalizando.")
-        return
-
-    # 2. GENERACIÓN DE PUNTOS (Ya vienen clasificados)
-    distributor = ElectricalDistributor(config.config, dxf_manager_interactive.msp)
-import logging
-import sys
+import re
 from pathlib import Path
 import ezdxf
 
@@ -160,7 +108,6 @@ def main():
             pass
 
     # Tubería Potencia (Redondeada)
-    
     for circ in circuits:
         if circ.type == 'power':
             # route_circuit ahora devuelve lista de listas de puntos (polilíneas)
@@ -172,8 +119,6 @@ def main():
                 dxf_manager_power.msp.add_lwpolyline(filleted_points, format='xyseb', dxfattribs={'layer': 'E-TUBERIA', 'color': 4})
             
             # Etiquetado de Circuitos
-            # Extraer solo el número del ID (ej: "C_TOM_GEN_1" -> "01")
-            import re
             match = re.search(r'(\d+)$', circ.id)
             circuit_num = match.group(1).zfill(2) if match else "00"
             label_text = f"TG_CTO{circuit_num}"
@@ -244,9 +189,7 @@ def main():
                 control_points = GeometryProcessor.generate_parabolic_path(p1, p2, height=0.4)
                 dxf_manager_lighting.msp.add_spline(control_points, dxfattribs={'layer': 'E-TUBERIA', 'color': 2, 'linetype': 'DASHED'})
 
-            # Etiquetado (Opcional, pero consistente)
-            # Extraer solo el número del ID (ej: "C_LUZ_HAB_2" -> "02")
-            import re
+            # Etiquetado
             match = re.search(r'(\d+)$', circ.id)
             circuit_num = match.group(1).zfill(2) if match else "00"
             label_text = f"TG_CTO{circuit_num}"
