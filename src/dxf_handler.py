@@ -203,6 +203,11 @@ class DXFManager:
             entity.dxf.color = 256  # BYLAYER
             entity.dxf.linetype = 'ByLayer'
             entity.dxf.lineweight = -1 # ByLayer
+            
+            # CRÍTICO: Forzar que la entidad sea visible
+            # Esto elimina el flag "invisible" que causa que ezdxf las salte
+            if hasattr(entity.dxf, 'invisible'):
+                entity.dxf.invisible = 0
             
         logger.info("Normalización completada.")
 
